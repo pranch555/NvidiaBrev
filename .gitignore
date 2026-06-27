@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+results/
+data/images/*
+!data/images/PUT_IMAGES_HERE.txt
+data/ground_truth.csv
+hf-cache/

@@ -1,0 +1,180 @@
+# =============================================================================
+# VLM roster for box-defect detection on a single NVIDIA H200 (141 GB HBM3e).
+#
+# All model IDs below were verified to exist on the Hugging Face Hub.
+# Each model is served ONE AT A TIME by vLLM, benchmarked, then torn down so the
+# next one gets the full GPU. That keeps the comparison clean and lets you run
+# 70B+ models that would never co-reside.
+#
+# Memory rule of thumb on a 141 GB H200 (fp16 = 2 bytes/param + KV cache):
+#   - <=40B params fp16 ............ fits native (dtype bf16)
+#   - 70B-90B params ............... MUST be quantized (AWQ / FP8) to fit
+# The quantized flagships below were picked specifically because they fit.
+#
+# Fields per entry:
+#   key          short name used as --served-model-name and in result files
+#   model        Hugging Face repo id (or local path)
+#   enabled      set false to skip without deleting the entry
+#   size_b       approx params in billions (for the report only)
+#   quantization vLLM --quantization value (omit/empty for fp16/bf16)
+#   max_model_len context length cap (controls KV-cache memory)
+#   gpu_memory_utilization  fraction of the 141 GB vLLM may claim
+#   trust_remote_code  some repos ship custom modeling code (InternVL, MiniCPM)
+#   gated        true => you must accept the license on HF + set HF_TOKEN
+#   extra_args   raw vLLM CLI args appended verbatim (special cases)
+#   notes        free text
+# =============================================================================
+
+defaults:
+  gpu_memory_utilization: 0.90
+  max_model_len: 16384
+  # Every model here is single-image-per-prompt for this task.
+  limit_mm_image: 1
+
+models:
+  # ---------------------------------------------------------------- BIGGEST ---
+  - key: internvl3-78b-awq
+    model: OpenGVLab/InternVL3-78B-AWQ
+    enabled: true
+    size_b: 78
+    quantization: awq
+    max_model_len: 12288
+    gpu_memory_utilization: 0.92
+    trust_remote_code: true
+    gated: false
+    notes: "Largest model in the roster. AWQ 4-bit (~45GB) fits the H200 comfortably."
+
+  - key: llama-3.2-90b-vision-fp8
+    model: RedHatAI/Llama-3.2-90B-Vision-Instruct-FP8-dynamic
+    enabled: true
+    size_b: 90
+    quantization: compressed-tensors   # FP8 dynamic via compressed-tensors
+    max_model_len: 8192
+    gpu_memory_utilization: 0.92
+    trust_remote_code: false
+    gated: false
+    extra_args: ["--enforce-eager"]    # mllama is happiest without cudagraph capture
+    notes: "Biggest dense vision model. FP8 (~90GB) fits. mllama arch."
+
+  - key: qwen2.5-vl-72b-awq
+    model: Qwen/Qwen2.5-VL-72B-Instruct-AWQ
+    enabled: true
+    size_b: 72
+    quantization: awq_marlin
+    max_model_len: 16384
+    gpu_memory_utilization: 0.92
+    trust_remote_code: false
+    gated: false
+    notes: "Top-tier OCR/detection VLM, AWQ. Usually the accuracy leader."
+
+  # --------------------------------------------------------------- MID-SIZE ---
+  - key: internvl3-38b
+    model: OpenGVLab/InternVL3-38B
+    enabled: true
+    size_b: 38
+    max_model_len: 16384
+    trust_remote_code: true
+    gated: false
+    notes: "fp16 native (~76GB). Strong accuracy/speed balance."
+
+  - key: qwen2.5-vl-32b
+    model: Qwen/Qwen2.5-VL-32B-Instruct
+    enabled: true
+    size_b: 32
+    max_model_len: 16384
+    trust_remote_code: false
+    gated: false
+    notes: "fp16 native (~64GB)."
+
+  - key: gemma-3-27b-it
+    model: google/gemma-3-27b-it
+    enabled: true
+    size_b: 27
+    max_model_len: 16384
+    trust_remote_code: false
+    gated: true
+    notes: "GATED: accept license at hf.co/google/gemma-3-27b-it and set HF_TOKEN."
+
+  - key: mistral-small-3.1-24b
+    model: mistralai/Mistral-Small-3.1-24B-Instruct-2503
+    enabled: true
+    size_b: 24
+    max_model_len: 16384
+    trust_remote_code: false
+    gated: false
+    extra_args: ["--tokenizer-mode", "mistral", "--config-format", "mistral", "--load-format", "mistral"]
+    notes: "Uses Mistral native format. If load fails, drop the three mistral extra_args."
+
+  - key: internvl3-14b
+    model: OpenGVLab/InternVL3-14B
+    enabled: true
+    size_b: 14
+    max_model_len: 16384
+    trust_remote_code: true
+    gated: false
+    notes: "fp16 native."
+
+  # ------------------------------------------------------------ SMALL / FAST ---
+  - key: pixtral-12b
+    model: mistral-community/pixtral-12b
+    enabled: true
+    size_b: 12
+    max_model_len: 16384
+    trust_remote_code: false
+    gated: false
+    notes: "HF/llava-format Pixtral -- no special flags needed."
+
+  - key: llama-3.2-11b-vision
+    model: meta-llama/Llama-3.2-11B-Vision-Instruct
+    enabled: true
+    size_b: 11
+    max_model_len: 8192
+    trust_remote_code: false
+    gated: true
+    extra_args: ["--enforce-eager"]
+    notes: "GATED. mllama arch."
+
+  - key: internvl3-8b
+    model: OpenGVLab/InternVL3-8B
+    enabled: true
+    size_b: 8
+    max_model_len: 16384
+    trust_remote_code: true
+    gated: false
+    notes: "fp16 native, very fast."
+
+  - key: qwen2.5-vl-7b
+    model: Qwen/Qwen2.5-VL-7B-Instruct
+    enabled: true
+    size_b: 7
+    max_model_len: 16384
+    trust_remote_code: false
+    gated: false
+    notes: "Fast, strong small VLM. Good throughput baseline."
+
+  - key: minicpm-v-2.6
+    model: openbmb/MiniCPM-V-2_6
+    enabled: true
+    size_b: 8
+    max_model_len: 16384
+    trust_remote_code: true
+    gated: true
+    notes: "GATED. Efficient 8B VLM."
+
+  - key: gemma-3-12b-it
+    model: google/gemma-3-12b-it
+    enabled: true
+    size_b: 12
+    max_model_len: 16384
+    trust_remote_code: false
+    gated: true
+    notes: "GATED."
+
+  - key: qwen2.5-vl-3b
+    model: Qwen/Qwen2.5-VL-3B-Instruct
+    enabled: true
+    size_b: 3
+    max_model_len: 16384
+    trust_remote_code: false
+    gated: false
+    notes: "Smallest/fastest -- the throughput ceiling reference."

@@ -1,0 +1,6 @@
+# Shell scripts run on the Linux Brev instance -- force LF so CRLF from a
+# Windows checkout never breaks them ("bad interpreter" / \r errors).
+*.sh   text eol=lf
+*.py   text eol=lf
+*.yaml text eol=lf
+*.yml  text eol=lf

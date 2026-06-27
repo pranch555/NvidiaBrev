@@ -1,0 +1,11 @@
+Drop your conveyor-belt box images here (.jpg, .jpeg, .png, .bmp, .webp).
+
+Subfolders are scanned recursively, so you can organize like:
+    data/images/good/...
+    data/images/defective/...
+
+To get ACCURACY numbers (precision/recall/F1), label each image in
+../ground_truth.csv. Without labels you still get latency + throughput rankings.
+
+Tip: 50-200 representative images (mix of good + each defect type) is plenty to
+separate the 15 models. Start smaller (20) for a fast first pass.
